@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# prompts-init: scaffold, lint, and inspect a prompt directory.
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+
+# shellcheck source=../lib/prompts_manifest.sh
+. "$ROOT_DIR/lib/prompts_manifest.sh"
+# shellcheck source=../lib/prompts_lint.sh
+. "$ROOT_DIR/lib/prompts_lint.sh"
+
+PROJECT_NAME=prompts
+TAGS=
+FORCE=0
+REMAINING=
+
+usage() {
+  cat <<'EOF'
+usage: prompts-init <command> [options]
+
+commands:
+  init [dir]       create the prompt tree (default: ./prompts)
+  lint [dir]       validate manifest.json and the prompt files
+  manifest [dir]   print the manifest to stdout
+  list [dir]       list prompt ids recorded in the manifest
+
+options:
+  --name <slug>    project name stored in the manifest
+  --tag <tag>      tag applied to every prompt entry (repeatable)
+  --force          rewrite generated files during init
+  -h, --help       show this text
+
+exit codes:
+  0  success
+  1  lint failure or refusing to overwrite
+  2  usage error
+EOF
+}
+
+die() {
+  code=$1
+  shift
+  printf 'prompts-init: %s\n' "$*" >&2
+  exit "$code"
+}
+
+parse_options() {
+  while [ "$#" -gt 0 ]; do
+    case $1 in
+      --name)
+        [ "$#" -ge 2 ] || die 2 "--name requires a value"
+        PROJECT_NAME=$2
+        shift 2
+        ;;
+      --tag)
+        [ "$#" -ge 2 ] || die 2 "--tag requires a value"
+        TAGS="$TAGS $2"
+        shift 2
+        ;;
+      --force)
+        FORCE=1
+        shift
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      --)
+        shift
+        break
+        ;;
+      -*)
+        die 2 "unknown option: $1"
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  REMAINING=$*
+}
+
+cmd_init() {
+  dir=${1:-prompts}
+  mkdir -p "$dir"
+  manifest=$(manifest_path "$dir")
+  if [ -e "$manifest" ] && [ "$FORCE" -ne 1 ]; then
+    die 1 "$manifest already exists; pass --force to rewrite"
+  fi
+  prompt_scaffold "$dir" log-archive-summary "Summarize a rotated log archive"
+  prompt_scaffold "$dir" log-archive-rotation "Describe the rotation schedule"
+  prompt_scaffold "$dir" log-archive-audit "Audit retention gaps in the archive"
+  manifest_emit "$dir" "$PROJECT_NAME" "$TAGS" > "$manifest"
+  printf 'scaffolded %s\n' "$dir"
+}
+
+cmd_lint() {
+  dir=${1:-prompts}
+  lint_dir "$dir" || exit $?
+}
+
+cmd_manifest() {
+  dir=${1:-prompts}
+  [ -d "$dir" ] || die 2 "no such directory: $dir"
+  manifest_emit "$dir" "$PROJECT_NAME" "$TAGS"
+}
+
+cmd_list() {
+  dir=${1:-prompts}
+  manifest=$(manifest_path "$dir")
+  [ -f "$manifest" ] || die 2 "missing $manifest"
+  manifest_ids "$manifest"
+}
+
+main() {
+  [ "$#" -ge 1 ] || { usage >&2; exit 2; }
+  command=$1
+  shift
+  case $command in
+    init) parse_options "$@"; cmd_init "${REMAINING:-prompts}" ;;
+    lint) parse_options "$@"; cmd_lint "${REMAINING:-prompts}" ;;
+    manifest) parse_options "$@"; cmd_manifest "${REMAINING:-prompts}" ;;
+    list) parse_options "$@"; cmd_list "${REMAINING:-prompts}" ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; die 2 "unknown command: $command" ;;
+  esac
+}
+
+main "$@"
