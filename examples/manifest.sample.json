@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "name": "log-archive",
+  "generated_by": "prompts-init",
+  "tags": ["logs"],
+  "prompts": [
+    {"id": "log-archive-summary", "file": "log-archive-summary.md", "title": "Summarize a rotated log archive"},
+    {"id": "log-archive-rotation", "file": "log-archive-rotation.md", "title": "Describe the rotation schedule"},
+    {"id": "log-archive-audit", "file": "log-archive-audit.md", "title": "Audit retention gaps in the archive"}
+  ]
+}
