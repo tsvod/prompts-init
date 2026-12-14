@@ -39,6 +39,11 @@ expect_status 0 'lint accepts the scaffold' "$CLI" lint "$WORK/prompts"
 ids=$("$CLI" list "$WORK/prompts")
 count=$(printf '%s\n' "$ids" | wc -l | tr -d ' ')
 [ "$count" -eq 3 ] && ok 'list prints three ids' || no 'unexpected id count'
+manifest=$("$CLI" manifest "$WORK/prompts")
+first=$(printf '%s\n' "$manifest" | head -n 1)
+last=$(printf '%s\n' "$manifest" | tail -n 1)
+[ "$first" = '{' ] && ok 'manifest opens with a brace' || no 'manifest does not open with a brace'
+[ "$last" = '}' ] && ok 'manifest closes with a brace' || no 'manifest does not close with a brace'
 printf 'no heading here\n' > "$WORK/prompts/broken.md"
 expect_status 1 'lint rejects a headingless prompt' "$CLI" lint "$WORK/prompts"
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
